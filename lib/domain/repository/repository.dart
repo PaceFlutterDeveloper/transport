@@ -1,20 +1,20 @@
 import 'package:either_dart/either.dart';
-import 'package:transport_app/data/resource/remote/api_service.dart';
+import 'package:transport_app/core/error/error_exception.dart';
 
 abstract class Repository {
-  Future<Either<ErrorType, dynamic>> addTrip({
+  Future<Either<MyError, dynamic>> addTrip({
     required String tripId,
     required String busNumber,
   });
-  Future<Either<ErrorType, dynamic>> fetchStudents({
+  Future<Either<MyError, dynamic>> fetchStudents({
     required String tripId,
   });
-  Future<Either<ErrorType, dynamic>> getBusNumber();
-  Future<Either<ErrorType, dynamic>> login({
+  Future<Either<MyError, dynamic>> getBusNumber();
+  Future<Either<MyError, dynamic>> login({
     required String username,
     required String password,
   });
-  Future<Either<ErrorType, dynamic>> startTrip({
+  Future<Either<MyError, dynamic>> startTrip({
     required String tripId,
     required String busNumber,
   });

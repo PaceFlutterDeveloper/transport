@@ -1,0 +1,106 @@
+app:
+  android:
+    flavorDimensions: "flavor-type"
+
+flavors:
+  pace:
+    app:
+      name: "PACE INTL Transport"
+
+    android:
+      applicationId: "com.pacesharjah.transport"
+      icon: "assets/app_logo/pace.png"
+    ios:
+      bundleId: "com.pacesharjah.transport"
+  demo:
+    app:
+      name: "DEMO Transport"
+
+    android:
+      applicationId: "com.demo.transport"
+      icon: "assets/app_logo/demo.png"
+    ios:
+      bundleId: "com.demo.transport"
+
+  iiss:
+    app:
+      name: "IISS Transport"
+
+    android:
+      applicationId: "com.iiss.transport"
+      icon: "assets/app_logo/iiss.png"
+    ios:
+      bundleId: "com.iiss.transport"
+
+  gaes:
+    app:
+      name: "GAES Transport"
+
+    android:
+      applicationId: "com.gaes.transport"
+      icon: "assets/app_logo/gaes.png"
+    ios:
+      bundleId: "com.gaes.transport"
+
+  cbsa:
+    app:
+      name: "CBSA Transport"
+
+    android:
+      applicationId: "com.cbsa.transport"
+      icon: "assets/app_logo/cbsa.png"
+    ios:
+      bundleId: "com.cbsa.transport"
+
+  dpsa:
+    app:
+      name: "DPSA Transport"
+
+    android:
+      applicationId: "com.dpsa.transport"
+      icon: "assets/app_logo/dpsa.png"
+
+    ios:
+      bundleId: "com.dpsa.transport"
+
+  pbss:
+    app:
+      name: "PBSS Transport"
+
+    android:
+      applicationId: "com.pbss.transport"
+      icon: "assets/app_logo/pbss.png"
+    ios:
+      bundleId: "com.pbss.transport"
+
+  pmbs:
+    app:
+      name: "PMBS Transport"
+
+    android:
+      applicationId: "com.pmbs.transport"
+      icon: "assets/app_logo/pmbs.png"
+    ios:
+      bundleId: "com.pmbs.transport"
+
+  pcbs:
+    app:
+      name: "PCBS Transport"
+
+    android:
+      applicationId: "com.pcbs.transport"
+      icon: "assets/app_logo/pcbs.png"
+    ios:
+      bundleId: "com.pcbs.transport"
+
+  sisd:
+    app:
+      name: "Springfield Transport"
+
+    android:
+      applicationId: "com.sisd.transport"
+      icon: "assets/app_logo/sisd.png"
+    ios:
+      bundleId: "com.sisd.transport"
+
+ide: idea

@@ -1,0 +1,7 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
+#include "Generated.xcconfig"
+
+FLUTTER_TARGET=lib/main_pcbs.dart
+ASSET_PREFIX=pcbs
+BUNDLE_NAME=PCBS Transport
+BUNDLE_DISPLAY_NAME=PCBS Transport

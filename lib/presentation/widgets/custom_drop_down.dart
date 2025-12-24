@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_form_builder/flutter_form_builder.dart';
 
 class DropdownInput<T> extends StatelessWidget {
   final String hintText;
   final List<T> options;
-  final T value;
-  final String Function(T) getLabel;
+  final T? value; // Make value nullable to avoid null operator issues
+  final String Function(T?) getLabel; // Make T nullable in getLabel
   final void Function(T?) onChanged;
 
   const DropdownInput({
@@ -18,36 +19,57 @@ class DropdownInput<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FormField<T>(
-      builder: (FormFieldState<T> state) {
-        return InputDecorator(
+    return SizedBox(
+      child: DropdownButtonHideUnderline(
+        child: FormBuilderDropdown(
           decoration: InputDecoration(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 20.0, vertical: 15.0),
-            // labelStyle: textStyle,
-            errorStyle:
-                const TextStyle(color: Colors.redAccent, fontSize: 16.0),
+            hintStyle: const TextStyle(),
+            //   contentPadding: const EdgeInsets.only(top: 15),
             hintText: hintText,
-            // labelText: hintText,
-            border:
-                OutlineInputBorder(borderRadius: BorderRadius.circular(5.0)),
-          ),
-          isEmpty: value == null || value == '',
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<T>(
-              value: value,
-              isDense: true,
-              onChanged: onChanged,
-              items: options.map((T value) {
-                return DropdownMenuItem<T>(
-                  value: value,
-                  child: Text(getLabel(value)),
-                );
-              }).toList(),
+            //     isDense: true,
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8.0),
+              borderSide: const BorderSide(
+                color: Colors.black, // Customize this as per your need
+                width: 0.5,
+              ),
+            ),
+            disabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8.0),
+              borderSide: const BorderSide(
+                color: Colors.black, // Customize this as per your need
+                width: 0.5,
+              ),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8.0),
+              borderSide: const BorderSide(
+                color: Colors.black, // Customize this as per your need
+                width: 0.5,
+              ),
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8.0),
+              borderSide: const BorderSide(
+                color: Colors.black, // Customize this as per your need
+                width: 0.5,
+              ),
             ),
           ),
-        );
-      },
+
+          name: 'name',
+          isExpanded: true,
+          isDense: true,
+
+          items: options.map((option) {
+            return DropdownMenuItem(
+              value: option,
+              child: Text(getLabel(option)), // Handle null case in getLabel
+            );
+          }).toList(),
+          onChanged: onChanged, // Pass the callback to onChanged
+        ),
+      ),
     );
   }
 }

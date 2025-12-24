@@ -1,4 +1,4 @@
-package com.example.transport_app
+package com.pace_education.transport
 
 import io.flutter.embedding.android.FlutterActivity
 

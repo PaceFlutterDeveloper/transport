@@ -40,7 +40,7 @@ class ExcepInOutComponent extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          "${TripDB.getCountOfEntryStatException()}",
+                          "${TripDB.getCountOfEntryStat()}",
                           style: const TextStyle(
                             fontSize: 22,
                           ),
@@ -76,7 +76,7 @@ class ExcepInOutComponent extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          "${TripDB.getCountOfExitStatException()}",
+                          "${TripDB.getCountOfExitStat()}",
                           style: const TextStyle(
                             fontSize: 22,
                           ),

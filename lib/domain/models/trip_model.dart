@@ -78,6 +78,25 @@ class TripModel extends HiveObject {
       lastUpdated: DateTime.parse(json['LAST_UPDATED'] as String),
     );
   }
+// Method to convert TripModel to JSON object
+  Map<String, dynamic> toJson() {
+    return {
+      'TRIP_ID': tripId,
+      'ID': id,
+      'NFC_TAG': nfcTag,
+      'STUDCODE': studCode,
+      'ENTRY_TIME': entryTime,
+      'EXIT_TIME': exitTime,
+      'ENTRY_STAT': entryStat,
+      'EXIT_STAT': exitStat,
+      'ENTRY_LAT': entryLat,
+      'ENTRY_LONG': entryLong,
+      'EXIT_LAT': exitLat,
+      'EXIT_LONG': exitLong,
+      'LAST_UPDATED': lastUpdated.toIso8601String(),
+      'NAME': name, // Handle nullable field
+    };
+  }
 
   @override
   String toString() {

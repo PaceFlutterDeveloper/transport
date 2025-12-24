@@ -21,6 +21,8 @@ class StopComponent extends StatelessWidget {
           padding: const EdgeInsets.all(15.0),
           child: InkWell(
             onTap: () {
+              // if (TripDB.areInAndOutCountsEqual() &&
+              //     TripDB.areInAndOutExceptionCountsEqual()) {
               showDialog(
                 context: context,
                 builder: (BuildContext context) {
@@ -35,6 +37,9 @@ class StopComponent extends StatelessWidget {
                   // Perform necessary actions
                 }
               });
+              // } else {
+              //   showToast("Attendence mismatch");
+              // }
             },
             child: CircleAvatar(
               radius: 10,

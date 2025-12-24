@@ -32,7 +32,7 @@ class _InOutSwitchState extends State<InOutSwitch> {
                 },
                 child: Container(
                   decoration: BoxDecoration(
-                      color: value.inOut
+                      color: value.isInOut
                           ? ColorConstants.green
                           : ColorConstants.white,
                       borderRadius: const BorderRadius.only(
@@ -43,7 +43,7 @@ class _InOutSwitchState extends State<InOutSwitch> {
                   child: Text(
                     "IN ",
                     style: TextStyle(
-                        color: value.inOut ? Colors.white : Colors.black),
+                        color: value.isInOut ? Colors.white : Colors.black),
                   ),
                 ),
               ),
@@ -55,7 +55,7 @@ class _InOutSwitchState extends State<InOutSwitch> {
                 },
                 child: Container(
                   decoration: BoxDecoration(
-                      color: !value.inOut
+                      color: !value.isInOut
                           ? ColorConstants.red
                           : ColorConstants.white,
                       borderRadius: const BorderRadius.only(
@@ -66,7 +66,7 @@ class _InOutSwitchState extends State<InOutSwitch> {
                   child: Text(
                     "OUT",
                     style: TextStyle(
-                        color: !value.inOut ? Colors.white : Colors.black),
+                        color: !value.isInOut ? Colors.white : Colors.black),
                   ),
                 ),
               ),

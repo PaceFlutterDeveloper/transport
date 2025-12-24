@@ -1,0 +1,7 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
+#include "Generated.xcconfig"
+
+FLUTTER_TARGET=lib/main_gaes.dart
+ASSET_PREFIX=gaes
+BUNDLE_NAME=GAES Transport
+BUNDLE_DISPLAY_NAME=GAES Transport

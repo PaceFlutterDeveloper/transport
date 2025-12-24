@@ -1,40 +1,44 @@
 import 'dart:convert';
 import 'dart:developer';
 
-import 'package:device_info/device_info.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:either_dart/either.dart';
 import 'package:flutter/foundation.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:transport_app/core/error/error_exception.dart';
+import 'package:transport_app/core/services/api_services.dart';
 import 'package:transport_app/data/resource/local/student_db.dart';
-import 'package:transport_app/data/resource/remote/api_service.dart';
 import 'package:transport_app/domain/models/students_model.dart';
 import 'package:transport_app/domain/repository/repository.dart';
 import 'package:transport_app/utils/constants/api_constant.dart';
+import 'package:transport_app/utils/constants/db_constants.dart';
 import 'package:transport_app/utils/extensions/device_info_extension.dart';
 
 import '../../utils/extensions/current_date.dart';
 
 class RepositoryImpl extends Repository {
-  final ApiService apiService;
+  final DioAPIServices apiService;
   final DeviceInfoPlugin _deviceInfo = DeviceInfoPlugin();
   RepositoryImpl(this.apiService);
 
   @override
-  Future<Either<ErrorType, dynamic>> addTrip(
+  Future<Either<MyError, dynamic>> addTrip(
       {required String tripId, required String busNumber}) {
     // TODO: implement addTrip
     throw UnimplementedError();
   }
 
   @override
-  Future<Either<ErrorType, dynamic>> fetchStudents(
+  Future<Either<MyError, dynamic>> fetchStudents(
       {required String tripId}) async {
-    var response =
-        await apiService.getRequest(ApiConstants.getStudents + tripId);
+    var response = await apiService.getRequest(
+        await ApiConstants.getStudentsUrl(tripId), "");
 
     if (response.isLeft) {
       return Left(response.left);
     } else {
+      await Hive.box<Student>(students).clear();
       log("Response \n ${jsonDecode(response.right)}");
       for (var item in jsonDecode(response.right)) {
         StudentDb.addStudent(Student.fromJson(item));
@@ -44,10 +48,12 @@ class RepositoryImpl extends Repository {
   }
 
   @override
-  Future<Either<ErrorType, dynamic>> getBusNumber() async {
+  Future<Either<MyError, dynamic>> getBusNumber() async {
     String iemiNumber = await _deviceInfo.getImeiNumber();
-    var response =
-        await apiService.getRequest(ApiConstants.getBuses + iemiNumber);
+    var response = await apiService.getRequest(
+      await ApiConstants.getBusesUrl() + iemiNumber,
+      "",
+    );
 
     if (response.isLeft) {
       return Left(response.left);
@@ -57,7 +63,7 @@ class RepositoryImpl extends Repository {
   }
 
   @override
-  Future<Either<ErrorType, dynamic>> login({
+  Future<Either<MyError, dynamic>> login({
     required String username,
     required String password,
   }) async {
@@ -75,7 +81,11 @@ class RepositoryImpl extends Repository {
       }
     }
 
-    var response = await apiService.postRequest(ApiConstants.login, formData);
+    var response = await apiService.postAPI(
+      url: await ApiConstants.getLoginUrl(),
+      body: formData,
+      authorization: "",
+    );
 
     if (response.isLeft) {
       log("Login error \n${jsonEncode(response.left)}");
@@ -87,13 +97,13 @@ class RepositoryImpl extends Repository {
   }
 
   @override
-  Future<Either<ErrorType, dynamic>> startTrip(
+  Future<Either<MyError, dynamic>> startTrip(
       {required String tripId, required String busNumber}) async {
     // Create FormData object and add form fields
     FormData formData = FormData.fromMap({
       'page': 'startTrip',
       'ACTION': 'START',
-      'IMEI': BigInt.parse(await _deviceInfo.getImeiNumber(), radix: 16),
+      'IMEI': await _deviceInfo.getImeiNumber(),
       'BUS_NO': busNumber,
       'START_TIME': currentDateTime(),
       'TRIP_TYPE': tripId,
@@ -107,8 +117,8 @@ class RepositoryImpl extends Repository {
       }
     }
 
-    var response =
-        await apiService.postRequest(ApiConstants.startTrip, formData);
+    var response = await apiService.postAPI(
+        url: await ApiConstants.getStartTripUrl(), body: formData);
 
     if (response.isLeft) {
       return Left(response.left);

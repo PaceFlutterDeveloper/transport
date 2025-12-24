@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:transport_app/domain/models/trip_model.dart';
+import 'package:transport_app/domain/models/students_model.dart';
 
 import '../../data/resource/local/student_db.dart';
 import '../../utils/constants/db_constants.dart';
@@ -14,7 +14,7 @@ class AllStudentComponent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
-        valueListenable: Hive.box<TripModel>(studTrip).listenable(),
+        valueListenable: Hive.box<Student>(students).listenable(),
         builder: (BuildContext context, Box value, Widget? child) {
           return GestureDetector(
             onTap: () {

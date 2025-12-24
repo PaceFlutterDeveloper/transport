@@ -2,13 +2,57 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:transport_app/config/theme/color_constants.dart';
 import 'package:transport_app/data/resource/local/trip_db.dart';
 import 'package:transport_app/domain/models/trip_model.dart';
+import 'package:transport_app/presentation/location/sevices/background_service.dart';
+import 'package:transport_app/presentation/providers/nfc_provider.dart';
 import 'package:transport_app/utils/constants/db_constants.dart';
 
-class MarkAttendanceScreen extends StatelessWidget {
+class MarkAttendanceScreen extends StatefulWidget {
   const MarkAttendanceScreen({super.key});
+
+  @override
+  State<MarkAttendanceScreen> createState() => _MarkAttendanceScreenState();
+}
+
+class _MarkAttendanceScreenState extends State<MarkAttendanceScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    BackgroundService().initService();
+
+    super.initState();
+  }
+
+  // This method gets triggered whenever the app's lifecycle state changes
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      // App goes to background
+      onAppBackground();
+    } else if (state == AppLifecycleState.resumed) {
+      // App comes to foreground
+      onAppForeground();
+    }
+    super.didChangeAppLifecycleState(state);
+  }
+
+  // Function to call when app goes to background
+  void onAppBackground() {
+    // Your code to execute when the app goes to background
+    debugPrint("App is in the background. Call your function here.");
+  }
+
+  // Function to call when app comes to foreground
+  void onAppForeground() {
+    BackgroundService().stopService();
+    Provider.of<NfcProvider>(context, listen: false)
+        .listenForNFCEvents(context);
+    // Your code to execute when the app comes back to the foreground
+    debugPrint("App is back to foreground. Call your function here.");
+  }
 
   @override
   Widget build(BuildContext context) {

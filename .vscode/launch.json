@@ -5,18 +5,18 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "transport_app",
+            "name": "transport",
             "request": "launch",
             "type": "dart"
         },
         {
-            "name": "transport_app (profile mode)",
+            "name": "transport (profile mode)",
             "request": "launch",
             "type": "dart",
             "flutterMode": "profile"
         },
         {
-            "name": "transport_app (release mode)",
+            "name": "transport (release mode)",
             "request": "launch",
             "type": "dart",
             "flutterMode": "release"

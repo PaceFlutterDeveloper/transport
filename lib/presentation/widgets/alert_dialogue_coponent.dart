@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:transport_app/core/services/dependancy_injection.dart';
+import 'package:transport_app/presentation/location/sevices/background_service.dart';
+import 'package:transport_app/presentation/pages/login/cubit/login_cubit.dart';
+import 'package:transport_app/utils/constants/db_constants.dart';
 
 import '../../data/resource/local/local_db.dart';
 import '../../data/resource/local/student_db.dart';
@@ -18,13 +24,18 @@ class MyAlertDialog extends StatelessWidget {
         TextButton(
           child: const Text('Yes'),
           onPressed: () {
+            BackgroundService().stopService();
             Provider.of<NfcProvider>(context, listen: false).stop();
             clearData();
-            TripDB.clardb();
+            TripDB.clearDB();
             StudentDb.clardb();
+            Hive.box(tripDb).clear();
+            Hive.box(tripDb).clear();
             // Handle 'Yes' button tap
-            Navigator.of(context)
-                .pop(true); // Return true when 'Yes' is pressed
+            //context.pushReplacement(Routes.root.name);
+            // context.pushReplacementNamed(Routes.root.name);
+            locator<LoginCubit>().logout();
+            context.pop();
           },
         ),
         TextButton(

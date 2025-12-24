@@ -1,0 +1,7 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
+#include "Generated.xcconfig"
+
+FLUTTER_TARGET=lib/main_dpsa.dart
+ASSET_PREFIX=dpsa
+BUNDLE_NAME=DPSA Transport
+BUNDLE_DISPLAY_NAME=DPSA Transport

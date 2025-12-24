@@ -1,13 +1,40 @@
 # Uncomment this line to define a global platform for your project
-# platform :ios, '11.0'
+# platform :ios, '13.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 
 project 'Runner', {
-  'Debug' => :debug,
-  'Profile' => :release,
-  'Release' => :release,
+  'Debug-pace' => :debug,
+  'Profile-pace' => :release,
+  'Release-pace' => :release,
+  'Debug-demo' => :debug,
+  'Profile-demo' => :release,
+  'Release-demo' => :release,
+  'Debug-iiss' => :debug,
+  'Profile-iiss' => :release,
+  'Release-iiss' => :release,
+  'Debug-gaes' => :debug,
+  'Profile-gaes' => :release,
+  'Release-gaes' => :release,
+  'Debug-cbsa' => :debug,
+  'Profile-cbsa' => :release,
+  'Release-cbsa' => :release,
+  'Debug-dpsa' => :debug,
+  'Profile-dpsa' => :release,
+  'Release-dpsa' => :release,
+  'Debug-pbss' => :debug,
+  'Profile-pbss' => :release,
+  'Release-pbss' => :release,
+  'Debug-pmbs' => :debug,
+  'Profile-pmbs' => :release,
+  'Release-pmbs' => :release,
+  'Debug-pcbs' => :debug,
+  'Profile-pcbs' => :release,
+  'Release-pcbs' => :release,
+  'Debug-sisd' => :debug,
+  'Profile-sisd' => :release,
+  'Release-sisd' => :release,
 }
 
 def flutter_root

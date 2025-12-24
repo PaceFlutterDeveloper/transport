@@ -1,0 +1,7 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
+#include "Generated.xcconfig"
+
+FLUTTER_TARGET=lib/main_sisd.dart
+ASSET_PREFIX=sisd
+BUNDLE_NAME=Springfield Transport
+BUNDLE_DISPLAY_NAME=Springfield Transport
