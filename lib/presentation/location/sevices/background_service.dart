@@ -288,6 +288,12 @@ class MyTaskHandler extends TaskHandler {
   Future<void> _publishLocationData(Box<LocationModel> locationBox) async {
     if (locationBox.isEmpty) return;
 
+    // Verify MQTT connection first
+    if (client.connectionStatus?.state != MqttConnectionState.connected) {
+      log('⚠️ MQTT not connected. Cannot publish location data.');
+      return;
+    }
+
     // Convert each LocationModel to a JSON object
     final locationData =
         locationBox.values.map((location) => location.toJson()).toList();
@@ -295,19 +301,28 @@ class MyTaskHandler extends TaskHandler {
     final builder = MqttClientPayloadBuilder();
     builder.addUTF8String(jsonString);
 
-    final busId0 = await box.get(busId);
-    final topic0 = await box.get(topic);
+    final busId0 = box.get(busId); // Remove incorrect await - box.get() is synchronous
+    final topic0 = box.get(topic); // Remove incorrect await - box.get() is synchronous
 
     if (busId0 == null || topic0 == null) {
-      log('Bus ID or Topic missing during publishing.');
+      log('❌ ERROR: Bus ID or Topic missing during publishing.');
+      log('💡 Bus ID: $busId0, Topic: $topic0');
       return;
     }
 
-    log("Publishing to topic: $topic0");
-    client.publishMessage(topic0, MqttQos.atLeastOnce, builder.payload!);
-    log('Location data published: $locationData');
+    try {
+      log("📡 Publishing location data to topic: $topic0");
+      log('📦 Data payload size: ${jsonString.length} bytes');
+      client.publishMessage(topic0.toString(), MqttQos.atLeastOnce, builder.payload!);
+      log('✅ Location data published to MQTT successfully');
+      log('📍 Published data: $locationData');
 
-    await locationBox.clear(); // Clear local data after publishing
+      // Only clear location data after successful publish
+      await locationBox.clear();
+    } catch (e) {
+      log('❌ ERROR: Failed to publish location data to MQTT: $e');
+      // Don't clear data on error - it will be retried
+    }
   }
 
   @override
@@ -328,34 +343,103 @@ class MyTaskHandler extends TaskHandler {
 
   /// Connect to MQTT server using certificates for authentication
   Future<void> connectMqtt() async {
+    log('🔐 Starting MQTT secure connection...');
+    log('📍 MQTT Broker: ${client.server}');
+    log('🆔 Client ID: ${client.clientIdentifier}');
+
     client.port = 8883;
     client.secure = true;
     client.keepAlivePeriod = 20;
 
+    log('🔌 Port: ${client.port}');
+    log('🔒 Secure: ${client.secure}');
+    log('💓 Keep Alive Period: ${client.keepAlivePeriod}s');
+
     final context = SecurityContext.defaultContext;
     try {
-      // Load certificates
+      log('📜 Loading SSL/TLS certificates...');
+
+      // Load Root CA certificate
+      log('📥 Loading Root CA: assets/certs/AmazonRootCA3.pem');
       final rootCA = await rootBundle.load('assets/certs/AmazonRootCA3.pem');
       context.setTrustedCertificatesBytes(rootCA.buffer.asUint8List());
+      log('✅ Root CA loaded successfully (${rootCA.lengthInBytes} bytes)');
 
+      // Load Client certificate
+      log('📥 Loading Client Certificate: assets/certs/certificate.pem.crt');
       final clientCert =
           await rootBundle.load('assets/certs/certificate.pem.crt');
       context.useCertificateChainBytes(clientCert.buffer.asUint8List());
+      log('✅ Client certificate loaded successfully (${clientCert.lengthInBytes} bytes)');
 
+      // Load Private key
+      log('📥 Loading Private Key: assets/certs/private.pem.key');
       final privateKey = await rootBundle.load('assets/certs/private.pem.key');
       context.usePrivateKeyBytes(privateKey.buffer.asUint8List());
+      log('✅ Private key loaded successfully (${privateKey.lengthInBytes} bytes)');
 
       client.securityContext = context;
+      log('🔐 Security context configured');
 
+      log('🌐 Attempting connection to MQTT broker...');
       await client.connect();
+
+      log('📊 Connection Status: ${client.connectionStatus!.state}');
+      log('📊 Return Code: ${client.connectionStatus!.returnCode}');
+
       if (client.connectionStatus!.state == MqttConnectionState.connected) {
-        log('Connected to MQTT broker securely.');
+        log('✅ Successfully connected to MQTT broker securely.');
       } else {
-        log('Failed to connect securely.');
+        log('❌ Failed to connect securely.');
+        log('⚠️ Connection State: ${client.connectionStatus!.state}');
+        log('⚠️ Return Code: ${client.connectionStatus!.returnCode}');
+
+        // Log detailed connection failure reason
+        final returnCode = client.connectionStatus!.returnCode;
+        log('🔴 Return Code Details: $returnCode');
+
+        if (returnCode == MqttConnectReturnCode.connectionAccepted) {
+          log('🟢 Connection accepted but state is not connected - unusual case');
+        } else if (returnCode == MqttConnectReturnCode.unacceptedProtocolVersion) {
+          log('🔴 Unacceptable protocol version');
+        } else if (returnCode == MqttConnectReturnCode.identifierRejected) {
+          log('🔴 Client identifier rejected');
+        } else if (returnCode == MqttConnectReturnCode.badUsernameOrPassword) {
+          log('🔴 Bad username or password');
+        } else if (returnCode == MqttConnectReturnCode.notAuthorized) {
+          log('🔴 Not authorized - Check certificate permissions');
+        } else {
+          log('🔴 Connection failed with return code: $returnCode');
+        }
       }
-    } catch (e) {
-      log('Error connecting to MQTT: $e');
+    } catch (e, stackTrace) {
+      log('❌ Error connecting to MQTT: $e');
+      log('📍 Error Type: ${e.runtimeType}');
+      log('📚 Stack Trace: $stackTrace');
+
+      // Check for specific error types
+      if (e is SocketException) {
+        log('🌐 Socket Error: ${e.message}');
+        log('🌐 OS Error: ${e.osError}');
+        log('🌐 Address: ${e.address}');
+        log('🌐 Port: ${e.port}');
+      } else if (e is HandshakeException) {
+        log('🤝 TLS Handshake failed: ${e.message}');
+        log('💡 Possible causes:');
+        log('   - Certificate expired or not yet valid');
+        log('   - Certificate doesn\'t match the domain');
+        log('   - Root CA not trusted');
+        log('   - Private key doesn\'t match certificate');
+      } else if (e is CertificateException) {
+        log('📜 Certificate Error: ${e.message}');
+      } else if (e.toString().contains('Unable to load asset')) {
+        log('🐛 Asset Loading Error');
+        log('💡 Check if certificate files exist in assets/certs/');
+        log('💡 Verify pubspec.yaml includes the assets folder');
+      }
+
       client.disconnect();
+      log('🔌 Client disconnected after error');
     }
   }
 }

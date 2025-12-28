@@ -3,7 +3,6 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:transport_app/data/resource/local/trip_db.dart';
 import 'package:transport_app/domain/models/trip_model.dart';
-import 'package:transport_app/presentation/location/sevices/background_service.dart';
 import 'package:transport_app/presentation/pages/markAttendance/mark_attendance_screen.dart';
 import 'package:transport_app/utils/constants/db_constants.dart';
 

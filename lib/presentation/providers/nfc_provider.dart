@@ -37,6 +37,7 @@ class NfcProvider with ChangeNotifier {
   NfcStates nfcStates = NfcStates.Uninitialized;
   late MqttServerClient mqttClient;
   Timer? timer; // Declare a Timer
+  Timer? locationUpdateTimer; // Timer for time-based location updates
 
   int nfcData = 0;
   bool isInOut = true;
@@ -59,6 +60,42 @@ class NfcProvider with ChangeNotifier {
     timer?.cancel();
   }
 
+  // Start time-based location updates (for smooth real-time tracking)
+  void startTimeBasedLocationUpdates() {
+    locationUpdateTimer = Timer.periodic(const Duration(seconds: 3), (Timer t) async {
+      // Fetch and store current location every 3 seconds for smooth tracking
+      final box = Hive.box(tripDb);
+      final busId0 = box.get(busId);
+      final tripId0 = box.get(tripId);
+      
+      if (busId0 == null || tripId0 == null) {
+        log('⚠️ Trip data not available. Stopping time-based location updates.');
+        stopTimeBasedLocationUpdates();
+        return;
+      }
+      
+      try {
+        final currentPosition = await Geolocator.getCurrentPosition(
+          desiredAccuracy: geolocator.LocationAccuracy.high,
+        );
+        await storeLocation(currentPosition);
+        log('📍 Time-based location update: ${currentPosition.latitude}, ${currentPosition.longitude}');
+        
+        // Try to publish immediately if MQTT is connected
+        if (mqttClient.connectionStatus?.state == MqttConnectionState.connected) {
+          await sendStoredLocationData();
+        }
+      } catch (e) {
+        log('⚠️ Error in time-based location update: $e');
+      }
+    });
+  }
+
+  // Stop time-based location updates
+  void stopTimeBasedLocationUpdates() {
+    locationUpdateTimer?.cancel();
+  }
+
   // Convert NFC bytes to decimal
   int toDec(List<int> bytes) {
     int result = 0;
@@ -73,24 +110,40 @@ class NfcProvider with ChangeNotifier {
 // Store location in Hive (local DB)
   Future<void> storeLocation(geolocator.Position position) async {
     final box = Hive.box(tripDb);
-    final busId0 = await box.get(busId);
-    final tripId0 = await box.get(tripId);
+    final busId0 = box.get(busId); // Remove incorrect await - box.get() is synchronous
+    final tripId0 = box.get(tripId); // Remove incorrect await - box.get() is synchronous
+
+    // Check if trip data is available before storing location
+    if (busId0 == null || tripId0 == null) {
+      log('⚠️ Trip data not available (busId: $busId0, tripId: $tripId0). Cannot store location.');
+      log('💡 Location streaming may still be active after trip ended. Consider stopping location streaming.');
+      return;
+    }
 
     final location = LocationModel(
       latitude: position.latitude,
       longitude: position.longitude,
-      busNumber: busId0,
-      tripId: tripId0,
+      busNumber: busId0.toString(),
+      tripId: tripId0.toString(),
       time: DateTime.now().toIso8601String(),
     );
 
     await locationBox.add(location);
-    log('Location stored locally: ${location.toJson()}');
+    log('💾 Location stored locally: ${location.toJson()}');
   }
 
   // Send all stored location data via MQTT
   Future<void> sendStoredLocationData() async {
-    if (locationBox.isEmpty) return;
+    if (locationBox.isEmpty) {
+      log('ℹ️ No location data to publish (locationName box is empty)');
+      return;
+    }
+
+    // Verify MQTT connection first
+    if (mqttClient.connectionStatus?.state != MqttConnectionState.connected) {
+      log('⚠️ MQTT not connected. Cannot publish location data.');
+      return;
+    }
 
     // Serialize data to JSON
     final locationData =
@@ -100,64 +153,186 @@ class NfcProvider with ChangeNotifier {
     builder.addUTF8String(jsonString);
 
     final box = Hive.box(tripDb);
-    final topic0 = await box.get(topic);
+    final topic0 = box.get(topic); // Remove incorrect await - box.get() is synchronous
+
+    // Verify topic is not null before publishing
+    if (topic0 == null || topic0.toString().isEmpty) {
+      log('❌ ERROR: Topic is null or empty. Cannot publish location data.');
+      log('💡 Check if trip has been started and topic is set correctly.');
+      return;
+    }
 
     // Publish to MQTT
-    log("Publishing to topic: $topic0");
-    mqttClient.publishMessage(topic0, MqttQos.atLeastOnce, builder.payload!);
-    log('Location data published to MQTT: $locationData');
+    try {
+      log('📡 Publishing location data to topic: $topic0');
+      log('📦 Data payload size: ${jsonString.length} bytes');
+      mqttClient.publishMessage(topic0.toString(), MqttQos.atLeastOnce, builder.payload!);
+      log('✅ Location data published to MQTT successfully');
+      log('📍 Published data: $locationData');
 
-    // Clear location data after publishing
-    await locationBox.clear();
+      // Only clear location data after successful publish
+      await locationBox.clear();
+    } catch (e) {
+      log('❌ ERROR: Failed to publish location data to MQTT: $e');
+      // Don't clear data on error - it will be retried
+    }
   }
 
 // Stream Location Data
-  void startLocationStreaming() {
+  void startLocationStreaming() async {
+    // Fetch initial location immediately to ensure we have data to publish
+    // But only if trip data is available
+    final box = Hive.box(tripDb);
+    final busId0 = box.get(busId);
+    final tripId0 = box.get(tripId);
+    
+    if (busId0 != null && tripId0 != null) {
+      try {
+        log('📍 Fetching initial location...');
+        final initialPosition = await Geolocator.getCurrentPosition(
+          desiredAccuracy: geolocator.LocationAccuracy.high,
+        );
+        await storeLocation(initialPosition);
+        log('📍 Initial location received: ${initialPosition.latitude}, ${initialPosition.longitude}');
+        
+        // Try to publish initial location if MQTT is connected
+        if (mqttClient.connectionStatus?.state == MqttConnectionState.connected) {
+          log('🔗 MQTT connected, attempting to publish initial location data...');
+          await sendStoredLocationData();
+        }
+      } catch (e) {
+        log('⚠️ Error fetching initial location: $e');
+      }
+    } else {
+      log('⚠️ Trip data not available. Cannot start location streaming.');
+      return;
+    }
+
     const locationSettings = geolocator.LocationSettings(
       accuracy: geolocator.LocationAccuracy.high,
-      distanceFilter: 2, // Stream every 10 meters
+      distanceFilter: 1, // Stream every 1 meter (reduced for smoother tracking)
     );
 
     locationSubscription = geolocator.Geolocator.getPositionStream(
       locationSettings: locationSettings,
     ).listen((geolocator.Position position) async {
+      // Check if trip data is still available before storing location
+      final box = Hive.box(tripDb);
+      final busId0 = box.get(busId);
+      final tripId0 = box.get(tripId);
+      
+      if (busId0 == null || tripId0 == null) {
+        log('⚠️ Trip data not available. Stopping location streaming.');
+        stopLocationStreaming();
+        return;
+      }
+      
       // Store location in local DB
       await storeLocation(position);
+      log('📍 New location received: ${position.latitude}, ${position.longitude}');
 
       // Try to send location data via MQTT if connectivity is available
-      if (mqttClient.connectionStatus!.state == MqttConnectionState.connected) {
+      if (mqttClient.connectionStatus?.state == MqttConnectionState.connected) {
+        log('🔗 MQTT connected, attempting to publish location data...');
         await sendStoredLocationData();
+      } else {
+        log('⚠️ MQTT not connected. Location stored locally, will publish when connected.');
+        log('📊 Connection state: ${mqttClient.connectionStatus?.state}');
       }
     });
   }
 
   // NFC Session Handler
   Future<void> listenForNFCEvents(BuildContext context) async {
-    await Geolocator.checkPermission();
-    startPeriodicDataCheck();
-    await connectMqtt();
-    await sendData();
+    log('📱 Starting NFC session setup...');
 
-    startLocationStreaming(); // Start streaming location
+    await Geolocator.checkPermission();
+    log('✅ Location permission checked');
+
+    startPeriodicDataCheck();
+    log('⏱️ Periodic data check started');
+
+    await connectMqtt();
+    log('🔐 MQTT connection attempted');
+
+    await sendData();
+    log('📤 Initial data send attempted');
+
+    startLocationStreaming();
+    log('📍 Location streaming started');
+    
+    // Start time-based location updates for smooth real-time tracking
+    startTimeBasedLocationUpdates();
+    log('⏰ Time-based location updates started (every 3 seconds)');
 
     if (Platform.isAndroid || Platform.isIOS) {
-      await NfcManager.instance.startSession(
-        alertMessageIos: 'Hold your NFC tag near the device.',
-        onDiscovered: (NfcTag tag) async {
-          //   showProgressDialog(context);
-          log("NFC Tag Data: ${tag.data}");
-          await _handleNfcTag(
-            tag,
-          );
-        },
-        pollingOptions: {
-          NfcPollingOption.iso14443,
-          NfcPollingOption.iso15693,
-        },
-      );
+      try {
+        // IMPORTANT: Stop any existing NFC session first to prevent "session_already_exists" error
+        log('🛑 Stopping any existing NFC session...');
+        try {
+          await NfcManager.instance.stopSession();
+          log('✅ Previous NFC session stopped (if any)');
+          // Small delay to ensure session is fully stopped
+          await Future.delayed(const Duration(milliseconds: 300));
+        } catch (e) {
+          log('ℹ️ No active session to stop or stop failed: $e');
+        }
+
+        log('🎯 Starting new NFC session...');
+        await NfcManager.instance.startSession(
+          alertMessageIos: 'Hold your NFC tag near the device.',
+          onDiscovered: (NfcTag tag) async {
+            log('📡 NFC Tag discovered!');
+            await _handleNfcTag(tag);
+          },
+          pollingOptions: {
+            NfcPollingOption.iso14443,
+            NfcPollingOption.iso15693,
+          },
+        );
+        log('✅ NFC session started successfully');
+      } catch (e) {
+        log('❌ Error starting NFC session: $e');
+        log('📍 Error Type: ${e.runtimeType}');
+
+        if (e is PlatformException) {
+          log('🔴 Platform Exception Code: ${e.code}');
+          log('🔴 Platform Exception Message: ${e.message}');
+          log('🔴 Platform Exception Details: ${e.details}');
+
+          if (e.code == 'session_already_exists') {
+            log('💡 Session already exists - attempting force stop and retry...');
+            try {
+              await NfcManager.instance.stopSession();
+              await Future.delayed(const Duration(milliseconds: 500));
+
+              log('🔄 Retrying NFC session start...');
+              await NfcManager.instance.startSession(
+                alertMessageIos: 'Hold your NFC tag near the device.',
+                onDiscovered: (NfcTag tag) async {
+                  log('📡 NFC Tag discovered!');
+                  await _handleNfcTag(tag);
+                },
+                pollingOptions: {
+                  NfcPollingOption.iso14443,
+                  NfcPollingOption.iso15693,
+                },
+              );
+              log('✅ NFC session started successfully after retry');
+            } catch (retryError) {
+              log('❌ Retry failed: $retryError');
+              rethrow;
+            }
+          }
+        }
+      }
+    } else {
+      log('⚠️ Platform not supported for NFC (not Android or iOS)');
     }
+
     nfcStates = NfcStates.NfcListenable;
     notifyListeners();
+    log('✅ NFC session setup completed');
   }
 
   // Handle discovered NFC Tag
@@ -197,11 +372,31 @@ class NfcProvider with ChangeNotifier {
   final ndefMessage = await ndef.read();
   log("NDEF Message: ${ndefMessage?.records}");
 
-  // Access UID safely
+  // Access UID safely - use dynamic access to work around protected data property
   Uint8List? identifier;
-  if (tag.data is Map) {
-    final tagMap = tag.data as Map;
-    identifier = tagMap['id'] as Uint8List?;
+  try {
+    // Access tag data through dynamic cast to bypass protected property restriction
+    final tagData = (tag as dynamic).data;
+    if (tagData is Map) {
+      // Try to get identifier from various tag types (nfca, nfcb, nfcf, nfcv)
+      if (tagData.containsKey('nfca')) {
+        final nfca = tagData['nfca'] as Map?;
+        identifier = nfca?['identifier'] as Uint8List?;
+      } else if (tagData.containsKey('nfcb')) {
+        final nfcb = tagData['nfcb'] as Map?;
+        identifier = nfcb?['identifier'] as Uint8List?;
+      } else if (tagData.containsKey('nfcf')) {
+        final nfcf = tagData['nfcf'] as Map?;
+        identifier = nfcf?['identifier'] as Uint8List?;
+      } else if (tagData.containsKey('nfcv')) {
+        final nfcv = tagData['nfcv'] as Map?;
+        identifier = nfcv?['identifier'] as Uint8List?;
+      }
+    }
+  } catch (e) {
+    log('Error accessing tag identifier: $e');
+    // If identifier extraction fails, set to 0 (will be handled as invalid)
+    identifier = null;
   }
 
   // Convert UID bytes to decimal
@@ -281,6 +476,13 @@ class NfcProvider with ChangeNotifier {
   Future<void> connectMqtt() async {
     final box = Hive.box(tripDb);
     final busId0 = box.get(busId);
+    
+    // Verify busId is not null
+    if (busId0 == null || busId0.toString().isEmpty) {
+      log('❌ ERROR: Bus ID is null or empty. Cannot connect to MQTT.');
+      return;
+    }
+
     mqttClient = MqttServerClient(
       'a7nalq3sp79e9-ats.iot.ap-south-1.amazonaws.com',
       "$busId0/student",
@@ -291,14 +493,26 @@ class NfcProvider with ChangeNotifier {
 
     final context = SecurityContext.defaultContext;
     try {
+      log('🔐 Loading certificates for MQTT connection...');
       await _loadCertificates(context);
+      log('🔌 Attempting to connect to MQTT broker...');
       await mqttClient.connect();
-      log(mqttClient.connectionStatus!.state == MqttConnectionState.connected
-          ? 'Connected to MQTT broker securely.'
-          : 'Failed to connect securely.');
+      
+      if (mqttClient.connectionStatus!.state == MqttConnectionState.connected) {
+        log('✅ Connected to MQTT broker securely.');
+        log('📊 Client ID: $busId0/student');
+      } else {
+        log('❌ Failed to connect to MQTT broker.');
+        log('📊 Connection state: ${mqttClient.connectionStatus!.state}');
+      }
     } catch (e) {
-      log('Error connecting to MQTT: $e');
-      mqttClient.disconnect();
+      log('❌ ERROR connecting to MQTT: $e');
+      log('📊 Connection state: ${mqttClient.connectionStatus?.state}');
+      try {
+        mqttClient.disconnect();
+      } catch (disconnectError) {
+        log('⚠️ Error during disconnect: $disconnectError');
+      }
     }
   }
 
@@ -316,35 +530,139 @@ class NfcProvider with ChangeNotifier {
 
   // Send data to MQTT
   Future<void> sendData() async {
-    log('sendData Task Event at: ${DateTime.now().toIso8601String()}');
+    log('📤 sendData Task Event at: ${DateTime.now().toIso8601String()}');
+    
+    // Check if trip data is still available
+    final box = Hive.box(tripDb);
+    final busId0 = box.get(busId);
+    final tripId0 = box.get(tripId);
+    
+    if (busId0 == null || tripId0 == null) {
+      log('⚠️ Trip data not available. Stopping periodic data check and location streaming.');
+      stopPeriodicDataCheck();
+      stopLocationStreaming();
+      return;
+    }
+    
     final connectivity = await Connectivity().checkConnectivity();
-    if (!connectivity.contains(ConnectivityResult.none) &&
-        mqttClient.connectionStatus!.state == MqttConnectionState.connected) {
+    
+    // Check connection status safely
+    final isConnected = mqttClient.connectionStatus?.state == MqttConnectionState.connected;
+    
+    if (!connectivity.contains(ConnectivityResult.none) && isConnected) {
+      // Publish student attendance data if available
       await publishStudentData(
           hive.box<StudentAttendanceModel>("tempStudentData"));
+      
+      // Also try to publish any stored location data
+      if (!locationBox.isEmpty) {
+        log('📍 Found stored location data, attempting to publish...');
+        await sendStoredLocationData();
+      } else {
+        // If locationBox is empty, fetch current location and publish it
+        // This ensures location data is published regularly even if device hasn't moved 2 meters
+        // But only if trip data is available
+        final box = Hive.box(tripDb);
+        final busId0 = box.get(busId);
+        final tripId0 = box.get(tripId);
+        
+        if (busId0 != null && tripId0 != null) {
+          try {
+            log('📍 Location box is empty, fetching current location...');
+            final currentPosition = await Geolocator.getCurrentPosition(
+              desiredAccuracy: geolocator.LocationAccuracy.high,
+            );
+            await storeLocation(currentPosition);
+            log('📍 Current location fetched: ${currentPosition.latitude}, ${currentPosition.longitude}');
+            await sendStoredLocationData();
+          } catch (e) {
+            log('⚠️ Error fetching current location in sendData: $e');
+          }
+        } else {
+          log('⚠️ Trip data not available. Skipping location fetch.');
+        }
+      }
     } else {
-      await connectMqtt();
+      if (connectivity.contains(ConnectivityResult.none)) {
+        log('⚠️ No connectivity. Cannot send data to MQTT.');
+      } else {
+        log('⚠️ MQTT not connected. Attempting to reconnect...');
+        await connectMqtt();
+        
+        // After reconnection, try to publish pending data
+        if (mqttClient.connectionStatus?.state == MqttConnectionState.connected) {
+          if (!locationBox.isEmpty) {
+            log('📍 Publishing pending location data after reconnection...');
+            await sendStoredLocationData();
+          } else {
+            // Fetch and publish current location after reconnection
+            // But only if trip data is available
+            final box = Hive.box(tripDb);
+            final busId0 = box.get(busId);
+            final tripId0 = box.get(tripId);
+            
+            if (busId0 != null && tripId0 != null) {
+              try {
+                log('📍 Fetching current location after reconnection...');
+                final currentPosition = await Geolocator.getCurrentPosition(
+                  desiredAccuracy: geolocator.LocationAccuracy.high,
+                );
+                await storeLocation(currentPosition);
+                await sendStoredLocationData();
+              } catch (e) {
+                log('⚠️ Error fetching location after reconnection: $e');
+              }
+            } else {
+              log('⚠️ Trip data not available. Skipping location fetch after reconnection.');
+            }
+          }
+        }
+      }
     }
   }
 
   // Publish student attendance data
   Future<void> publishStudentData(
       Box<StudentAttendanceModel> studentBox) async {
-    if (studentBox.isEmpty) return;
+    if (studentBox.isEmpty) {
+      log('ℹ️ No student attendance data to publish (tempStudentData box is empty)');
+      return;
+    }
+
+    // Verify MQTT connection first
+    if (mqttClient.connectionStatus?.state != MqttConnectionState.connected) {
+      log('⚠️ MQTT not connected. Cannot publish student data.');
+      return;
+    }
 
     final studentData =
         studentBox.values.map((student) => student.toJson()).toList();
     final jsonString = jsonEncode(studentData);
 
     final box = Hive.box(tripDb);
-    final topic = box.get(topicTow);
+    final topicValue = box.get(topicTow);
 
-    log("Publishing to topic: $topic");
-    mqttClient.publishMessage(topic, MqttQos.atLeastOnce,
-        MqttClientPayloadBuilder().addUTF8String(jsonString).payload!);
-    log('Student data published: $studentData');
+    // Verify topic is not null before publishing
+    if (topicValue == null || topicValue.toString().isEmpty) {
+      log('❌ ERROR: Attendance topic is null or empty. Cannot publish student data.');
+      log('💡 Check if trip has been started and topicTow is set correctly.');
+      return;
+    }
 
-    await studentBox.clear(); // Clear local data after publishing
+    try {
+      log('📡 Publishing student attendance data to topic: $topicValue');
+      log('📦 Data payload size: ${jsonString.length} bytes');
+      mqttClient.publishMessage(topicValue.toString(), MqttQos.atLeastOnce,
+          MqttClientPayloadBuilder().addUTF8String(jsonString).payload!);
+      log('✅ Student data published to MQTT successfully');
+      log('👥 Published data: $studentData');
+
+      // Only clear data after successful publish
+      await studentBox.clear();
+    } catch (e) {
+      log('❌ ERROR: Failed to publish student data to MQTT: $e');
+      // Don't clear data on error - it will be retried
+    }
   }
 
   // Utility Functions
@@ -354,9 +672,26 @@ class NfcProvider with ChangeNotifier {
   }
 
   Future<void> stop() async {
-    await NfcManager.instance.stopSession();
+    // Stop NFC session with error handling for devices without NFC support
+    try {
+      await NfcManager.instance.stopSession();
+      log('✅ NFC session stopped successfully');
+    } catch (e) {
+      // Handle cases where NFC is not supported or session doesn't exist
+      if (e is PlatformException) {
+        if (e.code == 'not_supported') {
+          log('ℹ️ NFC is not supported on this device, skipping stopSession');
+        } else {
+          log('ℹ️ Error stopping NFC session: ${e.message}');
+        }
+      } else {
+        log('ℹ️ Unexpected error stopping NFC session: $e');
+      }
+      // Continue with cleanup even if NFC stop fails
+    }
     stopLocationStreaming();
     stopPeriodicDataCheck();
+    stopTimeBasedLocationUpdates();
   }
 
 // Stop Location Streaming
@@ -368,6 +703,7 @@ class NfcProvider with ChangeNotifier {
   void dispose() {
     stopPeriodicDataCheck(); // Stop the timer when disposing
     stopLocationStreaming();
+    stopTimeBasedLocationUpdates();
     mqttClient.disconnect();
     super.dispose();
   }

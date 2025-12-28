@@ -15,20 +15,33 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   WakelockPlus.enable();
   // Initialize Hive
-  await Hive.initFlutter(); // Initialize dependencies
-  serviceLocators();
-  await Hive.openBox('settingsBox');
-  await Hive.openBox(tripDb);
+  await Hive.initFlutter();
+  
+  // Register all adapters BEFORE opening boxes that use them
   Hive.registerAdapter<Student>(StudentAdapter());
-  await Hive.openBox<Student>(students);
   Hive.registerAdapter<TripModel>(TripModelAdapter());
   Hive.registerAdapter<LocationModel>(LocationModelAdapter());
   Hive.registerAdapter<StudentAttendanceModel>(StudentAttendanceModelAdapter());
+  
+  // Initialize dependencies
+  serviceLocators();
+  
+  // Open all boxes after adapters are registered
+  await Hive.openBox('settingsBox');
+  await Hive.openBox(tripDb);
+  await Hive.openBox<Student>(students);
   await Hive.openBox<TripModel>(studTrip);
   await Hive.openBox<LocationModel>("locationName");
   await Hive.openBox<StudentAttendanceModel>("tempStudentData");
   await Hive.openBox('trip_data');
 
-  getPermission();
+  // Request location permission at startup (required for attendance tracking and bus monitoring)
+  try {
+    await getPermission();
+  } catch (e) {
+    // Log error but allow app to continue - permission can be requested again at login
+    debugPrint('Failed to request location permission: $e');
+  }
+  
   runApp(const MyApp());
 }

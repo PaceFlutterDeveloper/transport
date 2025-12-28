@@ -15,6 +15,13 @@ class DioAPIServices {
     Map<String, dynamic>? queryParameters,
   }) async {
     try {
+      log('🌐 GET Request initiated');
+      log('📍 Endpoint: $endpoint');
+      if (queryParameters != null && queryParameters.isNotEmpty) {
+        log('🔍 Query Parameters: $queryParameters');
+      }
+      log('🔑 Token: ${token != null ? "Present" : "Not provided"}');
+
       _dio.options = BaseOptions(
         headers: {
           'Content-Type': 'application/json',
@@ -24,9 +31,21 @@ class DioAPIServices {
       );
       final response =
           await _dio.get(endpoint, queryParameters: queryParameters);
-      log(endpoint);
+
+      log('✅ GET Request successful');
+      log('📊 Status Code: ${response.statusCode}');
+      log('📦 Response Data: ${response.data}');
+
       return Right(json.decode(response.data));
     } on DioException catch (e) {
+      log('❌ GET Request failed');
+      log('⚠️ Error Type: ${e.type}');
+      log('💬 Error Message: ${e.message}');
+      log('📍 Failed Endpoint: $endpoint');
+      if (e.response != null) {
+        log('📊 Status Code: ${e.response?.statusCode}');
+        log('📦 Error Response: ${e.response?.data}');
+      }
       return Left(_handleError(e));
     }
   }
@@ -38,6 +57,11 @@ class DioAPIServices {
     String authorization = '',
   }) async {
     try {
+      log('🌐 POST Request initiated');
+      log('📍 URL: $url');
+      log('🔑 Token: ${authorization.isNotEmpty ? "Present" : "Not provided"}');
+      log('📤 Request Body: $body');
+
       _dio.options = BaseOptions(
         headers: {
           'Content-Type': 'application/json',
@@ -46,9 +70,21 @@ class DioAPIServices {
         },
       );
       final response = await _dio.post(url, data: body);
-      log(url);
+
+      log('✅ POST Request successful');
+      log('📊 Status Code: ${response.statusCode}');
+      log('📦 Response Data: ${response.data}');
+
       return Right(json.decode(response.data));
     } on DioException catch (e) {
+      log('❌ POST Request failed');
+      log('⚠️ Error Type: ${e.type}');
+      log('💬 Error Message: ${e.message}');
+      log('📍 Failed URL: $url');
+      if (e.response != null) {
+        log('📊 Status Code: ${e.response?.statusCode}');
+        log('📦 Error Response: ${e.response?.data}');
+      }
       return Left(_handleError(e));
     }
   }
@@ -60,6 +96,11 @@ class DioAPIServices {
     dynamic data,
   ) async {
     try {
+      log('🌐 PUT Request initiated');
+      log('📍 Endpoint: $endpoint');
+      log('🔑 Token: ${token != null ? "Present" : "Not provided"}');
+      log('📤 Request Data: $data');
+
       _dio.options = BaseOptions(
         headers: {
           'Content-Type': 'application/json',
@@ -68,8 +109,21 @@ class DioAPIServices {
         },
       );
       final response = await _dio.put(endpoint, data: data);
+
+      log('✅ PUT Request successful');
+      log('📊 Status Code: ${response.statusCode}');
+      log('📦 Response Data: ${response.data}');
+
       return Right(json.decode(response.data));
     } on DioException catch (e) {
+      log('❌ PUT Request failed');
+      log('⚠️ Error Type: ${e.type}');
+      log('💬 Error Message: ${e.message}');
+      log('📍 Failed Endpoint: $endpoint');
+      if (e.response != null) {
+        log('📊 Status Code: ${e.response?.statusCode}');
+        log('📦 Error Response: ${e.response?.data}');
+      }
       return Left(_handleError(e));
     }
   }
@@ -80,6 +134,10 @@ class DioAPIServices {
     String? token,
   ) async {
     try {
+      log('🌐 DELETE Request initiated');
+      log('📍 Endpoint: $endpoint');
+      log('🔑 Token: ${token != null ? "Present" : "Not provided"}');
+
       _dio.options = BaseOptions(
         headers: {
           'Content-Type': 'application/json',
@@ -88,46 +146,75 @@ class DioAPIServices {
         },
       );
       final response = await _dio.delete(endpoint);
+
+      log('✅ DELETE Request successful');
+      log('📊 Status Code: ${response.statusCode}');
+      log('📦 Response Data: ${response.data}');
+
       return Right(response.data);
     } on DioException catch (e) {
+      log('❌ DELETE Request failed');
+      log('⚠️ Error Type: ${e.type}');
+      log('💬 Error Message: ${e.message}');
+      log('📍 Failed Endpoint: $endpoint');
+      if (e.response != null) {
+        log('📊 Status Code: ${e.response?.statusCode}');
+        log('📦 Error Response: ${e.response?.data}');
+      }
       return Left(_handleError(e));
     }
   }
 
   // Error handling method
   MyError _handleError(DioException error) {
+    log('🔧 Handling DioException');
+    log('🔴 Exception Type: ${error.type}');
+
     switch (error.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
+        log('⏱️ Timeout Error: ${error.type}');
         return const MyError(
             key: AppError.unknown, message: 'Connection Timeout');
       case DioExceptionType.badResponse:
-        switch (error.response?.statusCode) {
+        final statusCode = error.response?.statusCode;
+        log('📊 Bad Response - Status Code: $statusCode');
+        log('📦 Response Data: ${error.response?.data}');
+
+        switch (statusCode) {
           case 400:
+            log('⚠️ Error 400: Bad Request');
             return const MyError(
                 key: AppError.badRequest, message: 'Bad Request');
           case 401:
+            log('⚠️ Error 401: Unauthorized');
             // Hive.box<AuthModel>(USERDB).clear();
             return const MyError(
                 key: AppError.unauthorized, message: 'Unauthorized');
           case 403:
+            log('⚠️ Error 403: Forbidden');
             return const MyError(key: AppError.forbidden, message: 'Forbidden');
           case 404:
+            log('⚠️ Error 404: Not Found');
             return const MyError(key: AppError.notFound, message: 'Not Found');
           case 500:
+            log('⚠️ Error 500: Internal Server Error');
             return const MyError(
                 key: AppError.internalServerError,
                 message: 'Internal Server Error');
           default:
+            log('⚠️ Unknown Status Code: $statusCode');
             return const MyError(
                 key: AppError.unknown, message: 'Unknown Error');
         }
       case DioExceptionType.cancel:
+        log('🚫 Request Cancelled');
         return const MyError(
             key: AppError.unknown, message: 'Request Cancelled');
       case DioExceptionType.unknown:
       default:
+        log('❓ Unknown Error: ${error.message}');
         return MyError(key: AppError.unknown, message: error.message);
     }
   }

@@ -15,9 +15,6 @@ import 'package:transport_app/utils/constants/db_constants.dart';
 
 final List<String> globalPaths = [];
 
-final GlobalKey<NavigatorState> _rootNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'root');
-
 class AppRoute {
   static late BuildContext context;
 
