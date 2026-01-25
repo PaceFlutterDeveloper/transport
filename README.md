@@ -19,6 +19,7 @@ A Flutter-based school transport management application with NFC-based attendanc
 - [Development](#development)
 - [Known Issues](#known-issues)
 - [Contributing](#contributing)
+- [**Student Attendance & NFC**](#student-attendance--nfc)
 
 ---
 
@@ -736,6 +737,22 @@ flutter pub get
 flutter pub run build_runner build --delete-conflicting-outputs
 flutter run
 ```
+
+---
+
+## 📋 Student Attendance & NFC
+
+A dedicated technical reference explains **how student attendance is managed**, **how NFC is read**, and the full tap-to-mark flow:
+
+→ **[ATTENDANCE_AND_NFC.md](ATTENDANCE_AND_NFC.md)**
+
+It covers:
+
+- How attendance is stored (`studTrip`, `tempStudentData`) and synced (MQTT)
+- NFC read steps (UID extraction, `toDec`, student lookup) and code locations
+- When a tap marks attendance (trip started, NFC listening, IN/OUT toggle)
+- End-to-end flow from setup → tap → save → MQTT publish
+- Data models, Hive boxes, and MQTT vs REST (studAtt API is unused)
 
 ---
 
